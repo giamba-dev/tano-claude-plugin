@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "tano": {
+      "type": "http",
+      "url": "${TANO_SERVER_URL:-https://tano-server.fly.dev}/mcp",
+      "headersHelper": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/headers.mjs\""
+    }
+  }
+}

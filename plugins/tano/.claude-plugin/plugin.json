@@ -1,0 +1,8 @@
+{
+  "name": "tano",
+  "version": "0.2.0",
+  "description": "Ask Claude about your brands in Tano. Sign in once in the browser; Claude keeps the token.",
+  "author": { "name": "Tano" },
+  "homepage": "https://app.tano.ai",
+  "keywords": ["tano", "mcp", "influencer marketing"]
+}

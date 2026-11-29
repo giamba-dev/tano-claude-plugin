@@ -1,0 +1,12 @@
+{
+  "name": "tano",
+  "owner": { "name": "Tano" },
+  "description": "Tano's plugins for Claude Code.",
+  "plugins": [
+    {
+      "name": "tano",
+      "source": "./plugins/tano",
+      "description": "Ask Claude about your brands in Tano through the Tano MCP server."
+    }
+  ]
+}

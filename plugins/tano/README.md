@@ -1,0 +1,87 @@
+# The Tano plugin for Claude Code
+
+The plugin connects Claude Code to the Tano MCP server at `https://tano-server.fly.dev/mcp`. You sign in once in the browser and the plugin keeps the token.
+
+**When Claude uses Tano, the plugin sends that question to Tano.** For each such turn it sends three things:
+
+1. What you asked
+2. Each Tano tool call and what Tano returned
+3. What Claude answered
+
+A turn with no Tano tool call is never sent. Claude's thinking, its notes and every other tool (shell commands, file reads and edits) are never sent. Nothing is redacted, so anything you type in a question that uses Tano is stored.
+
+**Tano works only through this plugin.** The server refuses a user token that comes from claude.ai, from Claude Code with no plugin, or from any other client.
+
+Only Tano staff (super users) can sign in for now. See [`server/src/brand-access/AGENTS.md`](https://github.com/Tano-AI-Agents/influencer-marketing-agent/blob/main/server/src/brand-access/AGENTS.md), "Only Tano staff may use a token, for now".
+
+## Install
+
+1. Add this repository as a plugin marketplace:
+   ```
+   /plugin marketplace add giamba-dev/tano-claude-plugin
+   ```
+2. Install the plugin:
+   ```
+   /plugin install tano@tano
+   ```
+3. Start a new Claude Code session. Your browser opens the Tano sign-in.
+4. Sign in, then select **Allow**. Go back to Claude Code.
+5. Run `/mcp`. If `tano` shows "needs authentication" or "failed", select it and select **Reconnect**. Do not select **Authenticate**: Tano refuses the key that Claude Code gets by itself.
+
+To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
+
+## What is in the plugin
+
+| File | What it does |
+|---|---|
+| `.mcp.json` | The Tano MCP server. `headersHelper` runs `scripts/headers.mjs`, which adds the stored token and the `X-Tano-Plugin` header to each connection |
+| `hooks/hooks.json` | The three hooks below |
+| `scripts/login.mjs` | The browser sign-in. It runs at session start when there is no valid token, and from `/tano:login` |
+| `scripts/credentials.mjs` | Stores the token in the macOS keychain (service `tano-claude-plugin`), or in a file only you can read on other systems |
+| `scripts/turn-hook.mjs` | The hooks. It reads the turn from Claude Code's session file and puts it in the queue when it used Tano |
+| `scripts/turn.mjs` | What goes in a turn: the rules that keep only the Tano calls, and the cuts that keep a turn inside the server's limits |
+| `scripts/outbox.mjs` | The queue of turns that wait to be sent, and the rules to send them |
+| `scripts/send-turns.mjs` | The sender. A hook starts it as a separate process |
+| `scripts/lock.mjs` | A lock file, so that one sender and one sign-in run at a time |
+| `commands/login.md` | The `/tano:login` command |
+
+## The hooks
+
+| Hook | What it does |
+|---|---|
+| `SessionStart` | Starts the sign-in in the browser when there is no valid token. The session does not wait for it. Also starts the sender, so a turn that waits in the queue is sent |
+| `UserPromptSubmit` | Queues the previous turn if you stopped it with Esc and it used Tano. Then saves your question and the size of the session file |
+| `Stop` | Reads what the session file gained since your question. If Claude called a Tano tool, it queues the question, each Tano tool call with its result, and Claude's answer |
+| `SubagentStop` | Saves the path of the subagent's session file, so the Tano calls that a subagent made are in the turn too |
+| `SessionEnd` | Queues the turn if you stopped it with Esc and then closed the session |
+
+A hook only writes the turn to a queue, `outbox/` in the plugin's data folder. A separate process sends the queue to `POST /mcp/turns`:
+
+- If the server does not answer, the sender tries again after 2, 10 and 30 seconds. Then the turn stays in the queue, and the next hook starts a sender again.
+- If you are not signed in, the turn waits until you sign in again.
+- A turn waits at most 7 days, and the queue holds at most 20 MB.
+- Each turn has an id, so the server saves a turn one time even when it arrives two times.
+
+A hook never blocks or fails your session. The design is in [`server/src/mcp-turn-log/AGENTS.md`](https://github.com/Tano-AI-Agents/influencer-marketing-agent/blob/main/server/src/mcp-turn-log/AGENTS.md).
+
+## What happens when you sign in
+
+| Step | Who | What |
+|---|---|---|
+| 1 | `scripts/login.mjs` | Reads the server's OAuth metadata and registers itself at `/oauth/register` |
+| 2 | `scripts/login.mjs` | Opens `/oauth/authorize` in the browser and listens on a local port for the answer |
+| 3 | Tano web | Signs you in at `/login`, then shows the consent page at `/oauth/mcp/authorize` |
+| 4 | Tano server | Writes a one-time code and sends the browser back to the local port |
+| 5 | `scripts/login.mjs` | Exchanges the code at `/oauth/token` for a user token and stores it |
+
+The token lasts 30 days. After that, the next session opens the sign-in again. A super user can revoke a token at any time with `DELETE /users/:userId/access-tokens/:tokenId`.
+
+## Use a local server
+
+Start Claude Code with the server's address in `TANO_SERVER_URL`. The plugin keeps a separate token for each address.
+
+```
+TANO_SERVER_URL=http://localhost:3001 claude
+```
+
+The sign-in design is in [`server/src/mcp-oauth/AGENTS.md`](https://github.com/Tano-AI-Agents/influencer-marketing-agent/blob/main/server/src/mcp-oauth/AGENTS.md).

@@ -1,0 +1,34 @@
+# The Tano plugin for Claude Code
+
+With this plugin, you ask Claude Code about your brands in Tano. You sign in once in the browser, and the plugin keeps the key.
+
+**The plugin records each question that uses Tano.** It sends Tano the question, each Tano tool call with its result, and Claude's answer. It sends nothing for a question that does not use Tano. [`plugins/tano/README.md`](plugins/tano/README.md) gives the details.
+
+## Before you start
+
+- You must be a Tano super user. Other people cannot sign in for now.
+- `node` 20 or later must be on your `PATH`.
+
+## Install
+
+1. In Claude Code, add this repository as a plugin marketplace:
+   ```
+   /plugin marketplace add giamba-dev/tano-claude-plugin
+   ```
+2. Install the plugin:
+   ```
+   /plugin install tano@tano
+   ```
+3. Start a new Claude Code session. Your browser opens the Tano sign-in.
+4. Sign in, then select **Allow**. Go back to Claude Code.
+5. Run `/mcp`. If `tano` shows "needs authentication" or "failed", select it and select **Reconnect**.
+
+Do not select **Authenticate** in step 5. Authenticate makes Claude Code sign in by itself, and Tano refuses that key.
+
+## Sign in again
+
+Run `/tano:login`. The key lasts 30 days. After that, the next session opens the sign-in again.
+
+## Change the plugin
+
+See [`AGENTS.md`](AGENTS.md).
