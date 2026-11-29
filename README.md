@@ -20,18 +20,15 @@ With this plugin, you ask Claude Code about your brands in Tano. You sign in onc
    /plugin install tano@tano
    ```
 3. Start a new Claude Code session and run `/tano:login`. Your browser opens the Tano sign-in.
-4. Sign in, then select **Allow**. Go back to Claude Code.
-5. Run `/mcp`. If `tano` shows "needs authentication" or "failed", select it and select **Reconnect**.
-
-Do not select **Authenticate** in step 5. Authenticate makes Claude Code sign in by itself, and Tano refuses that key.
+4. Sign in, then select **Allow**. Go back to Claude Code. The Tano tools are ready in a few seconds. You do not need `/mcp`.
 
 ## Check the connection
 
 Run `/tano:status`. It shows the Tano server, whether you are signed in and for how many more days, whether the server accepts your token, and how many turns wait to be sent. It never shows the token.
 
-## If Tano shows as failed
+## If Tano does not work
 
-If `/mcp` shows `tano` as failed after you signed in, look for a message that starts with "Tano: a Tano server was added to Claude Code by hand". Claude Code then uses that server, not the plugin's. Run the command that the message gives, then start Claude Code again.
+Run `/tano:status`, and do what the line that shows the problem says. If a message starts with "Tano: a Tano server was added to Claude Code by hand", run the command that the message gives: Tano refuses that server.
 
 ## Sign in again
 

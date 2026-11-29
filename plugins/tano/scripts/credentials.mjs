@@ -31,8 +31,8 @@ export function serverOrigin(mcpUrl) {
   return new URL(url).origin;
 }
 
-// One fixed folder for every script. Claude Code gives CLAUDE_PLUGIN_DATA to hooks, but not to commands or to the
-// MCP headersHelper, so a folder from that variable would not be the same for all of them. TANO_PLUGIN_DATA is for tests.
+// One fixed folder for every script. Claude Code gives CLAUDE_PLUGIN_DATA to hooks and MCP servers, but not to commands that
+// Claude runs with the Bash tool, so a folder from that variable would not be the same for all of them. TANO_PLUGIN_DATA is for tests.
 export function dataDir() {
   const dir =
     process.env.TANO_PLUGIN_DATA || join(homedir(), '.tano', 'claude-plugin');
@@ -41,6 +41,11 @@ export function dataDir() {
 }
 
 const credentialFile = () => join(dataDir(), 'credentials.json');
+
+// Each sign-in and sign-out writes this file. The relay watches it, so it knows when to read the token again.
+export const tokenChangedFile = () => join(dataDir(), 'token-changed');
+const markTokenChanged = () =>
+  writeFileSync(tokenChangedFile(), String(Date.now()), { mode: 0o600 });
 
 // A file that cannot be read counts as empty, so a damaged file never stops a new sign-in.
 function readCredentialFile() {
@@ -130,6 +135,7 @@ export function saveToken(origin, accessToken, expiresInSeconds) {
   // The keychain command exits with 0 even when it fails, so the token is read back.
   if (readStore(origin) !== value)
     throw new Error('the token could not be stored');
+  markTokenChanged();
 }
 
 // Deletes the token for one server from this computer. The server still accepts it until it expires or a super user revokes it.
@@ -137,5 +143,6 @@ export function deleteToken(origin) {
   const deleted = deleteStore(origin);
   if (readStore(origin) !== null)
     throw new Error('the token could not be deleted');
+  if (deleted) markTokenChanged();
   return deleted;
 }

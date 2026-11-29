@@ -76,6 +76,38 @@ describe('the Tano plugin', () => {
     };
   };
 
+  // Claude Code's side of the relay: it writes MCP messages to the relay and reads what the relay writes back.
+  const startRelay = () => {
+    const child = spawn('node', [join(scripts, 'relay.mjs')], { env });
+    const messages = [];
+    let buffer = '';
+    child.stdout.on('data', (chunk) => {
+      buffer += chunk;
+      for (let end = buffer.indexOf('\n'); end !== -1; end = buffer.indexOf('\n')) {
+        messages.push(JSON.parse(buffer.slice(0, end)));
+        buffer = buffer.slice(end + 1);
+      }
+    });
+    const take = async (match, what) => {
+      await waitFor(what, () => messages.some(match));
+      return messages.splice(messages.findIndex(match), 1)[0];
+    };
+    let nextId = 1;
+    return {
+      request: (method, params = {}) => {
+        const id = nextId++;
+        child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+        return take((message) => message.id === id, `the answer to ${method}`);
+      },
+      notification: (method) => take((message) => message.method === method, `the notification ${method}`),
+      output: () => JSON.stringify(messages),
+      stop: () => new Promise((resolve) => {
+        child.on('close', resolve);
+        child.stdin.end();
+      }),
+    };
+  };
+
   const sentFor = (sessionId) => received.filter((turn) => turn.body.claudeSessionId === sessionId);
   const queuedFiles = () => (existsSync(outbox) ? readdirSync(outbox).filter((name) => name.endsWith('.json')) : []);
 
@@ -145,12 +177,13 @@ describe('the Tano plugin', () => {
             json(401, { message: 'This token is not valid, it expired, or it was revoked.' });
             return;
           }
-          const { id, method } = JSON.parse(body);
-          json(200, {
-            jsonrpc: '2.0',
-            id,
-            result: method === 'tools/list' ? { tools: [{ name: 'list_my_brands' }, { name: 'list_creators' }] } : { capabilities: { tools: {} } },
-          });
+          const { id, method, params } = JSON.parse(body);
+          const results = {
+            initialize: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'tano-brand' } },
+            'tools/list': { tools: [{ name: 'list_my_brands' }, { name: 'list_creators' }] },
+            'tools/call': { content: [{ type: 'text', text: `${params?.name} answered` }] },
+          };
+          json(200, { jsonrpc: '2.0', id, result: results[method] });
           return;
         }
         const status = answers.shift() ?? 201;
@@ -197,24 +230,46 @@ describe('the Tano plugin', () => {
     rmSync(work, { recursive: true, force: true });
   });
 
-  it('gives the MCP connection no headers for a server it holds no token for', async () => {
-    const { code, stdout } = await runScript('headers.mjs', [], '', {
-      CLAUDE_CODE_MCP_SERVER_URL: 'http://127.0.0.1:1/mcp',
-    });
+  it('gives Claude the Tano tools as soon as the person signs in, with no reconnect, and takes them away at sign-out', async () => {
+    const { saveToken, deleteToken } = await import(join(scripts, 'credentials.mjs'));
+    deleteToken(origin);
+    const relay = startRelay();
 
-    assert.equal(code, 0);
-    assert.deepEqual(JSON.parse(stdout), {});
+    const start = await relay.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    assert.equal(start.result.capabilities.tools.listChanged, true, 'the connection never fails, and the tool list can change');
+    assert.deepEqual((await relay.request('tools/list')).result, { tools: [] });
+    const notSignedIn = await relay.request('tools/call', { name: 'list_my_brands', arguments: {} });
+    assert.equal(notSignedIn.result.isError, true);
+    assert.match(notSignedIn.result.content[0].text, /Run \/tano:login/);
+
+    saveToken(origin, 'tano_user_test', 3600);
+    await relay.notification('notifications/tools/list_changed');
+    const tools = await relay.request('tools/list');
+    assert.deepEqual(tools.result.tools.map((tool) => tool.name), ['list_my_brands', 'list_creators']);
+    // The stand-in server answers only with the token and the X-Tano-Plugin header.
+    const called = await relay.request('tools/call', { name: 'list_my_brands', arguments: {} });
+    assert.deepEqual(called.result, { content: [{ type: 'text', text: 'list_my_brands answered' }] });
+
+    deleteToken(origin);
+    await relay.notification('notifications/tools/list_changed');
+    assert.deepEqual((await relay.request('tools/list')).result, { tools: [] });
+    assert.ok(!relay.output().includes('tano_user_'), 'the token is never written to Claude');
+    await relay.stop();
+    saveToken(origin, 'tano_user_test', 3600);
   });
 
-  it('gives the MCP connection the token and the plugin version', async () => {
-    const { stdout } = await runScript('headers.mjs', [], '', {
-      CLAUDE_CODE_MCP_SERVER_URL: `${origin}/mcp`,
-    });
+  it('tells Claude to sign in again when Tano refuses the token', async () => {
+    const { saveToken } = await import(join(scripts, 'credentials.mjs'));
+    saveToken(origin, 'tano_user_revoked', 3600);
+    const relay = startRelay();
 
-    assert.deepEqual(JSON.parse(stdout), {
-      Authorization: 'Bearer tano_user_test',
-      'X-Tano-Plugin': version,
-    });
+    const called = await relay.request('tools/call', { name: 'list_my_brands', arguments: {} });
+
+    assert.equal(called.result.isError, true);
+    assert.match(called.result.content[0].text, /refused your sign-in.*Run \/tano:login/);
+    assert.ok(!relay.output().includes('tano_user_'), 'the token is never written to Claude');
+    await relay.stop();
+    saveToken(origin, 'tano_user_test', 3600);
   });
 
   it('sends the question, only the Tano calls with their results, and the answer', async () => {
@@ -530,8 +585,7 @@ describe('the Tano plugin', () => {
     assert.match(first.stdout, /^Signed out of Tano/);
     assert.ok(!first.stdout.includes('tano_user_'), 'the token is never printed');
     assert.match(second.stdout, /^You were not signed in to Tano/);
-    const headers = await runScript('headers.mjs', [], '', { CLAUDE_CODE_MCP_SERVER_URL: `${origin}/mcp` });
-    assert.deepEqual(JSON.parse(headers.stdout), {});
+    assert.equal(readToken(origin), null);
     assert.equal(readToken(otherServer), 'tano_user_other_server', 'the token of another server stays');
     const { deleteToken } = await import(join(scripts, 'credentials.mjs'));
     deleteToken(otherServer);
@@ -592,8 +646,8 @@ describe('the Tano plugin', () => {
     assert.match(stdout, /Signed in to Tano/);
     assert.match(signIn.redirectUri, /^http:\/\/127\.0\.0\.1:\d+\/callback$/);
     assert.ok(!stdout.includes('tano_user_'), 'the token is never printed');
-    const headers = await runScript('headers.mjs', [], '', { CLAUDE_CODE_MCP_SERVER_URL: `${origin}/mcp` });
-    assert.equal(JSON.parse(headers.stdout).Authorization, 'Bearer tano_user_by_hand');
+    const { readToken } = await import(join(scripts, 'credentials.mjs'));
+    assert.equal(readToken(origin), 'tano_user_by_hand');
   });
 
   it('at session start, says how to sign in and opens no browser', async () => {

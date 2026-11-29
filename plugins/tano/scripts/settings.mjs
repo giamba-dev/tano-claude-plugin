@@ -1,5 +1,5 @@
 // Reads Claude Code's own settings to find a Tano server that someone added by hand.
-// Claude Code then uses that server and not the plugin's, so an old token in it is refused and a new sign-in does not help.
+// That server does not go through the plugin, so Tano refuses it, and the calls made with it are not recorded.
 // The plugin only reads these settings. It never changes them.
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';

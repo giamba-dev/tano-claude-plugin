@@ -205,7 +205,7 @@ try {
   } else {
     await signIn(origin);
     report(
-      `Signed in to Tano (${origin}). Run /mcp and reconnect tano if it shows as failed.`,
+      `Signed in to Tano (${origin}). The Tano tools are ready in a few seconds.`,
     );
   }
 } catch (error) {

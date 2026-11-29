@@ -17,7 +17,7 @@ try {
     const lines = commands.map((command) => `  ${command}`).join('\n');
     process.stdout.write(
       JSON.stringify({
-        systemMessage: `Tano: a Tano server was added to Claude Code by hand. Claude Code uses it instead of the Tano plugin, so Tano can fail with an old token. To use the plugin, run this in a terminal, then start Claude Code again:\n${lines}`,
+        systemMessage: `Tano: a Tano server was added to Claude Code by hand. It does not go through the Tano plugin, so Tano refuses it and its calls are not recorded. To remove it, run this in a terminal:\n${lines}`,
       }),
     );
   }

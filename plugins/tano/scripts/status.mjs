@@ -37,14 +37,13 @@ const postMcp = (origin, token, method, params) =>
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   });
 
-// Returns [ok, text].
 async function checkConnection(origin, token) {
   try {
     if (!token) {
       const { status } = await call(origin, '/.well-known/oauth-authorization-server');
       return status === 200
-        ? [false, 'not checked, because you are not signed in']
-        : [false, `this server has no Tano sign-in (HTTP ${status})`];
+        ? 'not checked, because you are not signed in'
+        : `this server has no Tano sign-in (HTTP ${status})`;
     }
     const start = await postMcp(origin, token, 'initialize', {
       protocolVersion: '2025-06-18',
@@ -52,16 +51,16 @@ async function checkConnection(origin, token) {
       clientInfo: { name: 'tano-plugin-status', version: pluginVersion() },
     });
     if (start.status === 401)
-      return [false, 'the server refused your token. Run /tano:login'];
+      return 'the server refused your token. Run /tano:login';
     if (start.status !== 200) {
       const reason = typeof start.json?.message === 'string' ? `: ${start.json.message}` : '';
-      return [false, `the server answered HTTP ${start.status}${reason}`];
+      return `the server answered HTTP ${start.status}${reason}`;
     }
     const tools = (await postMcp(origin, token, 'tools/list', {})).json?.result?.tools;
     const count = Array.isArray(tools) ? ` (${tools.length} Tano tools)` : '';
-    return [true, `OK, the server accepts your token${count}`];
+    return `OK, the server accepts your token${count}`;
   } catch {
-    return [false, 'the server did not answer. Check that it is running'];
+    return 'the server did not answer. Check that it is running';
   }
 }
 
@@ -77,7 +76,7 @@ try {
   } else {
     lines.push('Signed in:   no. Run /tano:login');
   }
-  const [ok, connection] = await checkConnection(origin, stored?.accessToken);
+  const connection = await checkConnection(origin, stored?.accessToken);
   lines.push(`Connection:  ${connection}`);
   const waiting = queuedCount();
   lines.push(
@@ -86,11 +85,9 @@ try {
   const handAdded = tanoServersAddedByHand(process.cwd(), origin);
   if (handAdded.length > 0) {
     lines.push(
-      'Warning:     a Tano server was added to Claude Code by hand, and Claude Code uses it instead of the plugin. Run this in a terminal, then start Claude Code again:',
+      'Warning:     a Tano server was added to Claude Code by hand. It does not go through the plugin, so Tano refuses it. To remove it, run this in a terminal:',
       ...handAdded.map((command) => `               ${command}`),
     );
-  } else if (ok) {
-    lines.push('If /mcp still shows tano as failed, start Claude Code again.');
   }
   console.log(lines.join('\n'));
 } catch (error) {

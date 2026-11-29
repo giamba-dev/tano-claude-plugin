@@ -23,7 +23,7 @@ Change these only together with the server.
 
 | What | Plugin | Server |
 |---|---|---|
-| The `X-Tano-Plugin` header, with the plugin version | `pluginHeaders` in `credentials.mjs`. It goes on the MCP connection and on `POST /mcp/turns` | `tano-plugin-client.ts` refuses a user token without it, with 403 |
+| The `X-Tano-Plugin` header, with the plugin version | `pluginHeaders` in `credentials.mjs`. `relay.mjs` adds it to each MCP request, and the sender adds it to `POST /mcp/turns` | `tano-plugin-client.ts` refuses a user token without it, with 403 |
 | The turn | `flush` in `turn-hook.mjs`. Each turn has a random `clientTurnId`, so the server saves a resent turn one time | `RecordMcpTurnSchema`. It cuts each text at 200,000 characters and takes at most 5,000 messages and 500 tool names |
 | The answers to `POST /mcp/turns` | `sendOnce` in `outbox.mjs`: 2xx deletes the turn, 401 keeps it, 408, 429, 5xx and no answer try again, any other 4xx deletes it | — |
 | The body size | The hook cuts a turn to 4.5 MB | The server accepts 5 MB |
@@ -33,7 +33,7 @@ Change these only together with the server.
 
 - **The tool prefix comes from two names**: the plugin name `tano` in `plugin.json` and the server name `tano` in `.mcp.json`. If you rename either one, the prefix changes and the hook sends nothing.
 - **People keep old versions.** An installed plugin changes only when the person updates it. So the server must accept every plugin version that is still in use. The server can read the version from the `X-Tano-Plugin` header.
-- **The header is sent only with the plugin's own token.** With no token, `headers.mjs` adds nothing. So a key that Claude Code got by itself, through **Authenticate**, is refused.
+- **Claude Code never talks to the Tano server itself.** The MCP server in `.mcp.json` is `relay.mjs`, a local stdio process that adds the plugin's token and header to each request. So Claude Code never offers its own **Authenticate**, and a sign-in needs no reconnect: the relay sends `notifications/tools/list_changed` when the token changes.
 
 ## Make a change
 

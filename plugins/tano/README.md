@@ -25,8 +25,7 @@ Only Tano staff (super users) can sign in for now. See [`server/src/brand-access
    /plugin install tano@tano
    ```
 3. Start a new Claude Code session and run `/tano:login`. Your browser opens the Tano sign-in.
-4. Sign in, then select **Allow**. Go back to Claude Code.
-5. Run `/mcp`. If `tano` shows "needs authentication" or "failed", select it and select **Reconnect**. Do not select **Authenticate**: Tano refuses the key that Claude Code gets by itself.
+4. Sign in, then select **Allow**. Go back to Claude Code. The Tano tools are ready in a few seconds. You do not need `/mcp`.
 
 To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 
@@ -34,7 +33,8 @@ To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 
 | File | What it does |
 |---|---|
-| `.mcp.json` | The Tano MCP server. `headersHelper` runs `scripts/headers.mjs`, which adds the stored token and the `X-Tano-Plugin` header to each connection |
+| `.mcp.json` | The Tano MCP server. Claude Code starts `scripts/relay.mjs` as a local process (stdio) |
+| `scripts/relay.mjs` | Passes each MCP request to the Tano server with the stored token and the `X-Tano-Plugin` header. It reads the token at each request, and tells Claude Code to read the tool list again when you sign in or out, so you never reconnect |
 | `hooks/hooks.json` | The three hooks below |
 | `scripts/login.mjs` | The browser sign-in, from `/tano:login`. At session start it only checks for a valid token |
 | `scripts/credentials.mjs` | Stores the token in the macOS keychain (service `tano-claude-plugin`), or in a file only you can read on other systems |
