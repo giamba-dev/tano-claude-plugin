@@ -115,6 +115,7 @@ describe('the Tano plugin', () => {
           return;
         }
         if (url.pathname === '/oauth/register') {
+          signIn.registrations = (signIn.registrations ?? 0) + 1;
           signIn.redirectUri = JSON.parse(body).redirect_uris[0];
           json(201, { client_id: 'client-1' });
           return;
@@ -595,22 +596,22 @@ describe('the Tano plugin', () => {
     assert.equal(JSON.parse(headers.stdout).Authorization, 'Bearer tano_user_by_hand');
   });
 
-  it('does not make the session wait at session start: the sign-in goes on in a separate process', async () => {
-    signIn.token = 'tano_user_in_background';
+  it('at session start, says how to sign in and opens no browser', async () => {
     const { saveToken } = await import(join(scripts, 'credentials.mjs'));
     // One second left counts as no token.
     saveToken(origin, 'tano_user_dying', 1);
-    const started = Date.now();
+    const registrationsBefore = signIn.registrations ?? 0;
 
     const { code, stdout } = await runScript('login.mjs', ['--hook'], '');
 
     assert.equal(code, 0);
-    assert.ok(Date.now() - started < 3000);
-    assert.match(JSON.parse(stdout).systemMessage, /Tano is opening its sign-in in your browser/);
-    await waitFor('the token of the sign-in in the background', async () => {
-      const headers = await runScript('headers.mjs', [], '', { CLAUDE_CODE_MCP_SERVER_URL: `${origin}/mcp` });
-      return JSON.parse(headers.stdout).Authorization === 'Bearer tano_user_in_background';
-    });
-    await waitFor('the sign-in lock to go', () => !existsSync(join(work, 'data', 'login.lock')));
+    assert.equal(
+      JSON.parse(stdout).systemMessage,
+      `Tano: you are not signed in to ${origin}. Run /tano:login to sign in.`,
+    );
+    await sleep(500);
+    assert.equal(signIn.registrations ?? 0, registrationsBefore, 'no sign-in was started');
+    // The tests after this one need a valid token.
+    saveToken(origin, 'tano_user_test', 3600);
   });
 });

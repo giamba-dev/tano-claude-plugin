@@ -1,24 +1,14 @@
 // Signs the person in to Tano in the browser and stores the token.
-// --hook: the SessionStart hook. It starts the sign-in as a separate process and ends at once, so the session never waits.
-// --background: that separate process. It prints nothing.
-// No flag, or --force: run by hand or by /tano:login. It waits for the sign-in and says the result.
+// --hook: the SessionStart hook. It never opens the browser. When there is no valid token, it says how to sign in.
+// No flag, or --force: run by hand or by /tano:login. It opens the browser, waits for the sign-in and says the result.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import {
-  dataDir,
-  readToken,
-  saveToken,
-  serverOrigin,
-} from './credentials.mjs';
-import { releaseLock, takeLock } from './lock.mjs';
+import { readToken, saveToken, serverOrigin } from './credentials.mjs';
 
 const WAIT_MS = 180_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 const asHook = process.argv.includes('--hook');
-const inBackground = process.argv.includes('--background');
 const force = process.argv.includes('--force');
 
 function report(message) {
@@ -189,7 +179,7 @@ async function signIn(origin) {
     }
     const callback = waitForCallback(server, state);
     openBrowser(authorize.toString());
-    if (!inBackground)
+    if (!asHook)
       console.log(`If the browser did not open, go to:\n${authorize}`);
     const code = await callback;
     const token = await postForm(metadata.token_endpoint, {
@@ -205,39 +195,13 @@ async function signIn(origin) {
   }
 }
 
-function startInBackground() {
-  const child = spawn(
-    process.execPath,
-    [fileURLToPath(import.meta.url), '--background'],
-    { detached: true, stdio: 'ignore', windowsHide: true },
-  );
-  child.on('error', () => {});
-  child.unref();
-}
-
-// One sign-in runs at a time, so two sessions that start together open one browser tab.
-async function signInOnce(origin) {
-  const lock = join(dataDir(), 'login.lock');
-  if (!takeLock(lock, WAIT_MS + 60_000)) return;
-  try {
-    await signIn(origin);
-  } finally {
-    releaseLock(lock);
-  }
-}
-
 // Every error ends here, so the SessionStart hook never fails the person's session.
 try {
   const origin = serverOrigin();
-  if (inBackground) {
-    await signInOnce(origin);
-  } else if (!force && readToken(origin)) {
+  if (!force && readToken(origin)) {
     if (!asHook) console.log(`Already signed in to ${origin}.`);
   } else if (asHook) {
-    startInBackground();
-    report(
-      'Tano is opening its sign-in in your browser. Sign in and select Allow. Then run /mcp and reconnect tano.',
-    );
+    report(`Tano: you are not signed in to ${origin}. Run /tano:login to sign in.`);
   } else {
     await signIn(origin);
     report(
@@ -245,11 +209,7 @@ try {
     );
   }
 } catch (error) {
-  if (!inBackground) {
-    const reason = error instanceof Error ? error.message : String(error);
-    report(
-      `Tano sign-in did not finish: ${reason}. Run /tano:login to try again.`,
-    );
-  }
+  const reason = error instanceof Error ? error.message : String(error);
+  report(`Tano sign-in did not finish: ${reason}. Run /tano:login to try again.`);
 }
 process.exit(0);

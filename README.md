@@ -19,7 +19,7 @@ With this plugin, you ask Claude Code about your brands in Tano. You sign in onc
    ```
    /plugin install tano@tano
    ```
-3. Start a new Claude Code session. Your browser opens the Tano sign-in.
+3. Start a new Claude Code session and run `/tano:login`. Your browser opens the Tano sign-in.
 4. Sign in, then select **Allow**. Go back to Claude Code.
 5. Run `/mcp`. If `tano` shows "needs authentication" or "failed", select it and select **Reconnect**.
 
@@ -35,7 +35,7 @@ If `/mcp` shows `tano` as failed after you signed in, look for a message that st
 
 ## Sign in again
 
-Run `/tano:login`. The key lasts 30 days. After that, the next session opens the sign-in again.
+Run `/tano:login`. The key lasts 30 days. After that, Claude Code shows "Tano: you are not signed in" when a session starts.
 
 ## Sign out
 

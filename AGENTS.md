@@ -45,7 +45,7 @@ Change these only together with the server.
 ## Rules
 
 - A hook must never block or fail the person's session. Catch every error and exit with 0.
-- A hook must not call the network or wait. It writes the turn to the queue and starts the sender as a separate process. The sign-in at session start is a separate process too.
+- A hook must not call the network or wait. It writes the turn to the queue and starts the sender as a separate process. A hook never opens the browser: the sign-in starts only from `/tano:login`.
 - The turn hooks must print nothing. Claude Code adds the output of some hooks to Claude's context.
 - Never print or log a token.
 - Never change Claude Code's own settings. When a setting stops the plugin, warn the person and give the command that fixes it (`check-setup.mjs`).

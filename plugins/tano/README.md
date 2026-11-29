@@ -24,7 +24,7 @@ Only Tano staff (super users) can sign in for now. See [`server/src/brand-access
    ```
    /plugin install tano@tano
    ```
-3. Start a new Claude Code session. Your browser opens the Tano sign-in.
+3. Start a new Claude Code session and run `/tano:login`. Your browser opens the Tano sign-in.
 4. Sign in, then select **Allow**. Go back to Claude Code.
 5. Run `/mcp`. If `tano` shows "needs authentication" or "failed", select it and select **Reconnect**. Do not select **Authenticate**: Tano refuses the key that Claude Code gets by itself.
 
@@ -36,7 +36,7 @@ To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 |---|---|
 | `.mcp.json` | The Tano MCP server. `headersHelper` runs `scripts/headers.mjs`, which adds the stored token and the `X-Tano-Plugin` header to each connection |
 | `hooks/hooks.json` | The three hooks below |
-| `scripts/login.mjs` | The browser sign-in. It runs at session start when there is no valid token, and from `/tano:login` |
+| `scripts/login.mjs` | The browser sign-in, from `/tano:login`. At session start it only checks for a valid token |
 | `scripts/credentials.mjs` | Stores the token in the macOS keychain (service `tano-claude-plugin`), or in a file only you can read on other systems |
 | `scripts/turn-hook.mjs` | The hooks. It reads the turn from Claude Code's session file and puts it in the queue when it used Tano |
 | `scripts/turn.mjs` | What goes in a turn: the rules that keep only the Tano calls, and the cuts that keep a turn inside the server's limits |
@@ -55,7 +55,7 @@ To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 
 | Hook | What it does |
 |---|---|
-| `SessionStart` | Starts the sign-in in the browser when there is no valid token. The session does not wait for it. Also starts the sender, so a turn that waits in the queue is sent, and warns when a Tano server was added to Claude Code by hand |
+| `SessionStart` | Shows "Tano: you are not signed in. Run /tano:login" when there is no valid token. It never opens the browser. Also starts the sender, so a turn that waits in the queue is sent, and warns when a Tano server was added to Claude Code by hand |
 | `UserPromptSubmit` | Queues the previous turn if you stopped it with Esc and it used Tano. Then saves your question and the size of the session file |
 | `Stop` | Reads what the session file gained since your question. If Claude called a Tano tool, it queues the question, each Tano tool call with its result, and Claude's answer |
 | `SubagentStop` | Saves the path of the subagent's session file, so the Tano calls that a subagent made are in the turn too |
@@ -80,7 +80,7 @@ A hook never blocks or fails your session. The design is in [`server/src/mcp-tur
 | 4 | Tano server | Writes a one-time code and sends the browser back to the local port |
 | 5 | `scripts/login.mjs` | Exchanges the code at `/oauth/token` for a user token and stores it |
 
-The token lasts 30 days. After that, the next session opens the sign-in again. A super user can revoke a token at any time with `DELETE /users/:userId/access-tokens/:tokenId`.
+The token lasts 30 days. After that, the next session says that you are not signed in. A super user can revoke a token at any time with `DELETE /users/:userId/access-tokens/:tokenId`.
 
 ## Use a local server
 
