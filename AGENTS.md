@@ -48,6 +48,7 @@ Change these only together with the server.
 - A hook must not call the network or wait. It writes the turn to the queue and starts the sender as a separate process. The sign-in at session start is a separate process too.
 - The turn hooks must print nothing. Claude Code adds the output of some hooks to Claude's context.
 - Never print or log a token.
+- Never change Claude Code's own settings. When a setting stops the plugin, warn the person and give the command that fixes it (`check-setup.mjs`).
 - Claude Code's session file has no documented layout. Skip any line that you do not recognise.
 - Send nothing about a turn that did not use Tano.
 - Write prose in ASD-STE100 Simplified Technical English, as in the server repository.

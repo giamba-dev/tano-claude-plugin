@@ -79,6 +79,23 @@ function writeStore(origin, value) {
   chmodSync(credentialFile(), 0o600);
 }
 
+// Returns true when there was a token to delete.
+function deleteStore(origin) {
+  if (process.platform === 'darwin') {
+    const result = spawnSync(
+      'security',
+      ['delete-generic-password', '-s', KEYCHAIN_SERVICE, '-a', origin],
+      { stdio: 'ignore' },
+    );
+    return result.status === 0;
+  }
+  const all = readCredentialFile();
+  if (!(origin in all)) return false;
+  delete all[origin];
+  writeFileSync(credentialFile(), JSON.stringify(all), { mode: 0o600 });
+  return true;
+}
+
 // A token with less than a minute left counts as gone, so a call never starts with a dying token.
 export function readToken(origin) {
   try {
@@ -107,4 +124,12 @@ export function saveToken(origin, accessToken, expiresInSeconds) {
   // The keychain command exits with 0 even when it fails, so the token is read back.
   if (readStore(origin) !== value)
     throw new Error('the token could not be stored');
+}
+
+// Deletes the token for one server from this computer. The server still accepts it until it expires or a super user revokes it.
+export function deleteToken(origin) {
+  const deleted = deleteStore(origin);
+  if (readStore(origin) !== null)
+    throw new Error('the token could not be deleted');
+  return deleted;
 }

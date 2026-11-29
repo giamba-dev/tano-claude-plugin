@@ -158,6 +158,7 @@ describe('the Tano plugin', () => {
       writeFileSync(join(bin, name), '#!/usr/bin/env node\nawait fetch(process.argv[2]).catch(() => {});\n');
       chmodSync(join(bin, name), 0o755);
     }
+    mkdirSync(join(work, 'claude-config'));
     env = {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
@@ -463,6 +464,63 @@ describe('the Tano plugin', () => {
     await session('some-session').hook('session-start', {});
     const [turn] = await sent('kept-turn');
     assert.equal(turn.body.prompt, 'Keep me');
+  });
+
+  it('warns, with the command that removes it, about a Tano server that was added by hand', async () => {
+    const config = join(work, 'claude-config');
+    const project = join(work, 'project');
+    const folder = join(project, 'sub folder');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(config, '.claude.json'),
+      JSON.stringify({
+        mcpServers: { other: { type: 'http', url: 'https://example.com/mcp' } },
+        projects: { [folder]: { mcpServers: { tano: { type: 'http', url: `${origin}/mcp` } } } },
+      }),
+    );
+    writeFileSync(join(project, '.mcp.json'), JSON.stringify({ mcpServers: { 'tano-old': { type: 'http', url: `${origin}/mcp` } } }));
+
+    const { code, stdout } = await runScript('check-setup.mjs', [], JSON.stringify({ session_id: 's', cwd: folder }), {
+      CLAUDE_CONFIG_DIR: config,
+    });
+
+    assert.equal(code, 0);
+    const message = JSON.parse(stdout).systemMessage;
+    assert.match(message, /added to Claude Code by hand/);
+    assert.ok(message.includes(`cd ${JSON.stringify(folder)} && claude mcp remove tano -s local`), message);
+    assert.ok(message.includes(`cd ${project} && claude mcp remove tano-old -s project`), message);
+    assert.ok(!message.includes('other'), 'a server for another address is not a problem');
+  });
+
+  it('says nothing at session start when no Tano server was added by hand', async () => {
+    const config = join(work, 'empty-config');
+    mkdirSync(config);
+    for (const input of [JSON.stringify({ session_id: 's', cwd: work }), '{not json']) {
+      const { code, stdout } = await runScript('check-setup.mjs', [], input, { CLAUDE_CONFIG_DIR: config });
+      assert.equal(code, 0);
+      assert.equal(stdout, '');
+    }
+  });
+
+  it('signs out: deletes the token for this server only, and says so when there is no token', async () => {
+    const { saveToken, readToken } = await import(join(scripts, 'credentials.mjs'));
+    const otherServer = 'http://127.0.0.1:2';
+    saveToken(otherServer, 'tano_user_other_server', 3600);
+
+    const first = await runScript('logout.mjs', [], '');
+    const second = await runScript('logout.mjs', [], '');
+
+    assert.equal(first.code, 0);
+    assert.match(first.stdout, /^Signed out of Tano/);
+    assert.ok(!first.stdout.includes('tano_user_'), 'the token is never printed');
+    assert.match(second.stdout, /^You were not signed in to Tano/);
+    const headers = await runScript('headers.mjs', [], '', { CLAUDE_CODE_MCP_SERVER_URL: `${origin}/mcp` });
+    assert.deepEqual(JSON.parse(headers.stdout), {});
+    assert.equal(readToken(otherServer), 'tano_user_other_server', 'the token of another server stays');
+    const { deleteToken } = await import(join(scripts, 'credentials.mjs'));
+    deleteToken(otherServer);
+    // The tests after this one need the person to be signed in.
+    saveToken(origin, 'tano_user_test', 3600);
   });
 
   it('says why the sign-in did not finish when the server has no sign-in, and exits with 0', async () => {

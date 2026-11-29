@@ -25,9 +25,19 @@ With this plugin, you ask Claude Code about your brands in Tano. You sign in onc
 
 Do not select **Authenticate** in step 5. Authenticate makes Claude Code sign in by itself, and Tano refuses that key.
 
+## If Tano shows as failed
+
+If `/mcp` shows `tano` as failed after you signed in, look for a message that starts with "Tano: a Tano server was added to Claude Code by hand". Claude Code then uses that server, not the plugin's. Run the command that the message gives, then start Claude Code again.
+
 ## Sign in again
 
 Run `/tano:login`. The key lasts 30 days. After that, the next session opens the sign-in again.
+
+## Sign out
+
+Run `/tano:logout`. It deletes your token for the current Tano server from this computer. Start Claude Code again to close the Tano connection.
+
+The server still accepts the token until it expires, or until a super user revokes it.
 
 ## Change the plugin
 

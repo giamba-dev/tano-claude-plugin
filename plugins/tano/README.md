@@ -42,14 +42,17 @@ To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 | `scripts/turn.mjs` | What goes in a turn: the rules that keep only the Tano calls, and the cuts that keep a turn inside the server's limits |
 | `scripts/outbox.mjs` | The queue of turns that wait to be sent, and the rules to send them |
 | `scripts/send-turns.mjs` | The sender. A hook starts it as a separate process |
+| `scripts/check-setup.mjs` | At session start, warns when a Tano server was added to Claude Code by hand, and gives the command that removes it |
 | `scripts/lock.mjs` | A lock file, so that one sender and one sign-in run at a time |
 | `commands/login.md` | The `/tano:login` command |
+| `commands/logout.md` | The `/tano:logout` command |
+| `scripts/logout.mjs` | Deletes the token for the current server from this computer |
 
 ## The hooks
 
 | Hook | What it does |
 |---|---|
-| `SessionStart` | Starts the sign-in in the browser when there is no valid token. The session does not wait for it. Also starts the sender, so a turn that waits in the queue is sent |
+| `SessionStart` | Starts the sign-in in the browser when there is no valid token. The session does not wait for it. Also starts the sender, so a turn that waits in the queue is sent, and warns when a Tano server was added to Claude Code by hand |
 | `UserPromptSubmit` | Queues the previous turn if you stopped it with Esc and it used Tano. Then saves your question and the size of the session file |
 | `Stop` | Reads what the session file gained since your question. If Claude called a Tano tool, it queues the question, each Tano tool call with its result, and Claude's answer |
 | `SubagentStop` | Saves the path of the subagent's session file, so the Tano calls that a subagent made are in the turn too |
