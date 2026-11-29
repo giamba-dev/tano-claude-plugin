@@ -59,6 +59,11 @@ function trim(dir) {
 }
 
 // The file holds the server origin, so a turn goes only to the server it came from.
+// The number of turns that wait to be sent, for every server.
+export function queuedCount() {
+  return queued(outboxDir()).length;
+}
+
 export function enqueue(origin, turn) {
   const dir = outboxDir();
   const name = `${Date.now()}-${turn.clientTurnId}.json`;

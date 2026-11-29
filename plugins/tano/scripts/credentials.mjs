@@ -12,7 +12,7 @@ const KEYCHAIN_SERVICE = 'tano-claude-plugin';
 const DEFAULT_SERVER = 'https://tano-server.fly.dev';
 const PLUGIN_HEADER = 'X-Tano-Plugin';
 
-function pluginVersion() {
+export function pluginVersion() {
   try {
     const manifest = new URL('../.claude-plugin/plugin.json', import.meta.url);
     return JSON.parse(readFileSync(manifest, 'utf8')).version || 'unknown';
@@ -31,9 +31,11 @@ export function serverOrigin(mcpUrl) {
   return new URL(url).origin;
 }
 
+// One fixed folder for every script. Claude Code gives CLAUDE_PLUGIN_DATA to hooks, but not to commands or to the
+// MCP headersHelper, so a folder from that variable would not be the same for all of them. TANO_PLUGIN_DATA is for tests.
 export function dataDir() {
   const dir =
-    process.env.CLAUDE_PLUGIN_DATA || join(homedir(), '.tano', 'claude-plugin');
+    process.env.TANO_PLUGIN_DATA || join(homedir(), '.tano', 'claude-plugin');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
 }
@@ -96,8 +98,8 @@ function deleteStore(origin) {
   return true;
 }
 
-// A token with less than a minute left counts as gone, so a call never starts with a dying token.
-export function readToken(origin) {
+// The token and the date it expires. A token with less than a minute left counts as gone, so a call never starts with a dying token.
+export function readStoredToken(origin) {
   try {
     const stored = readStore(origin);
     if (!stored) return null;
@@ -106,10 +108,14 @@ export function readToken(origin) {
     const msLeft = Date.parse(expiresAt) - Date.now();
     // A date that cannot be read gives NaN, and NaN counts as gone.
     if (!(msLeft >= 60_000)) return null;
-    return accessToken;
+    return { accessToken, expiresAt: new Date(expiresAt) };
   } catch {
     return null;
   }
+}
+
+export function readToken(origin) {
+  return readStoredToken(origin)?.accessToken ?? null;
 }
 
 export function saveToken(origin, accessToken, expiresInSeconds) {

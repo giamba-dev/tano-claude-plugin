@@ -1,6 +1,6 @@
 {
   "name": "tano",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Ask Claude about your brands in Tano. Sign in once in the browser; Claude keeps the token.",
   "author": { "name": "Tano" },
   "homepage": "https://app.tano.ai",

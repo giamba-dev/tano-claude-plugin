@@ -137,6 +137,21 @@ describe('the Tano plugin', () => {
           json(200, { access_token: signIn.token, token_type: 'Bearer', expires_in: 3600 });
           return;
         }
+        // The MCP connection: like the real server, it refuses a token with no plugin header, or one that was revoked.
+        if (url.pathname === '/mcp') {
+          const token = request.headers.authorization ?? '';
+          if (!token.startsWith('Bearer tano_user_') || token.endsWith('revoked') || !request.headers['x-tano-plugin']) {
+            json(401, { message: 'This token is not valid, it expired, or it was revoked.' });
+            return;
+          }
+          const { id, method } = JSON.parse(body);
+          json(200, {
+            jsonrpc: '2.0',
+            id,
+            result: method === 'tools/list' ? { tools: [{ name: 'list_my_brands' }, { name: 'list_creators' }] } : { capabilities: { tools: {} } },
+          });
+          return;
+        }
         const status = answers.shift() ?? 201;
         if (status === 201) {
           received.push({
@@ -162,11 +177,11 @@ describe('the Tano plugin', () => {
     env = {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
-      CLAUDE_PLUGIN_DATA: join(work, 'data'),
+      TANO_PLUGIN_DATA: join(work, 'data'),
       TANO_SERVER_URL: origin,
     };
 
-    process.env.CLAUDE_PLUGIN_DATA = env.CLAUDE_PLUGIN_DATA;
+    process.env.TANO_PLUGIN_DATA = env.TANO_PLUGIN_DATA;
     const { saveToken } = await import(join(scripts, 'credentials.mjs'));
     saveToken(origin, 'tano_user_test', 3600);
   });
@@ -520,6 +535,39 @@ describe('the Tano plugin', () => {
     const { deleteToken } = await import(join(scripts, 'credentials.mjs'));
     deleteToken(otherServer);
     // The tests after this one need the person to be signed in.
+    saveToken(origin, 'tano_user_test', 3600);
+  });
+
+  it('shows that the plugin is signed in and connected, with no token in the output', async () => {
+    const config = join(work, 'status-config');
+    mkdirSync(config, { recursive: true });
+
+    const { code, stdout } = await runScript('status.mjs', [], '', { CLAUDE_CONFIG_DIR: config });
+
+    assert.equal(code, 0);
+    assert.match(stdout, new RegExp(`^Tano plugin ${version.replaceAll('.', '\\.')}$`, 'm'));
+    assert.match(stdout, new RegExp(`^Server: +${origin}$`, 'm'));
+    assert.match(stdout, /^Signed in: +yes, until \d{4}-\d{2}-\d{2} \(0 days left\)$/m);
+    assert.match(stdout, /^Connection: +OK, the server accepts your token \(2 Tano tools\)$/m);
+    assert.match(stdout, /^Queue: +/m);
+    assert.ok(!stdout.includes('tano_user_'), 'the token is never printed');
+  });
+
+  it('says what is wrong: a refused token, no sign-in, or a server that does not answer', async () => {
+    const config = join(work, 'status-config');
+    mkdirSync(config, { recursive: true });
+    const { saveToken } = await import(join(scripts, 'credentials.mjs'));
+    saveToken(origin, 'tano_user_revoked', 3600);
+
+    const refused = await runScript('status.mjs', [], '', { CLAUDE_CONFIG_DIR: config });
+    const away = await runScript('status.mjs', [], '', { CLAUDE_CONFIG_DIR: config, TANO_SERVER_URL: 'http://127.0.0.1:1' });
+
+    assert.match(refused.stdout, /^Connection: +the server refused your token\. Run \/tano:login$/m);
+    assert.ok(!refused.stdout.includes('tano_user_'), 'the token is never printed');
+    assert.match(away.stdout, /^Signed in: +no\. Run \/tano:login$/m);
+    assert.match(away.stdout, /^Connection: +the server did not answer\./m);
+    assert.equal(away.code, 0);
+    // The tests after this one need a valid token.
     saveToken(origin, 'tano_user_test', 3600);
   });
 

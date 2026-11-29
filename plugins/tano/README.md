@@ -46,6 +46,9 @@ To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 | `scripts/lock.mjs` | A lock file, so that one sender and one sign-in run at a time |
 | `commands/login.md` | The `/tano:login` command |
 | `commands/logout.md` | The `/tano:logout` command |
+| `commands/status.md` | The `/tano:status` command |
+| `scripts/status.mjs` | Says whether the plugin is signed in, and whether the server accepts its token |
+| `scripts/settings.mjs` | Reads Claude Code's settings to find a Tano server that was added by hand. It never changes them |
 | `scripts/logout.mjs` | Deletes the token for the current server from this computer |
 
 ## The hooks
@@ -58,7 +61,7 @@ To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 | `SubagentStop` | Saves the path of the subagent's session file, so the Tano calls that a subagent made are in the turn too |
 | `SessionEnd` | Queues the turn if you stopped it with Esc and then closed the session |
 
-A hook only writes the turn to a queue, `outbox/` in the plugin's data folder. A separate process sends the queue to `POST /mcp/turns`:
+A hook only writes the turn to a queue, `outbox/` in the plugin's data folder, `~/.tano/claude-plugin`. A separate process sends the queue to `POST /mcp/turns`:
 
 - If the server does not answer, the sender tries again after 2, 10 and 30 seconds. Then the turn stays in the queue, and the next hook starts a sender again.
 - If you are not signed in, the turn waits until you sign in again.
