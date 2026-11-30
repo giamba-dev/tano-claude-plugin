@@ -11,7 +11,7 @@ import {
   readToken,
   serverOrigin,
   tokenChangedFile,
-} from './credentials.mjs';
+} from '../auth/credentials.mjs';
 
 const REQUEST_TIMEOUT_MS = 120_000;
 const SIGN_IN_CHECK_MS = 2_000;

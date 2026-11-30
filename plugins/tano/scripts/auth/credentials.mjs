@@ -14,7 +14,7 @@ const PLUGIN_HEADER = 'X-Tano-Plugin';
 
 export function pluginVersion() {
   try {
-    const manifest = new URL('../.claude-plugin/plugin.json', import.meta.url);
+    const manifest = new URL('../../.claude-plugin/plugin.json', import.meta.url);
     return JSON.parse(readFileSync(manifest, 'utf8')).version || 'unknown';
   } catch {
     return 'unknown';

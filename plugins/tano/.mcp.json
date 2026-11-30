@@ -2,7 +2,7 @@
   "mcpServers": {
     "tano": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/relay.mjs"],
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp/relay.mjs"],
       "env": {
         "TANO_SERVER_URL": "${TANO_SERVER_URL:-https://tano-server.fly.dev}"
       }

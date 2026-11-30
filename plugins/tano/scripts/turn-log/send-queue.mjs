@@ -1,5 +1,5 @@
 // The sender. A hook starts it as a separate process, and it sends the turns that wait in the queue.
-import { sendQueue } from './outbox.mjs';
+import { sendQueue } from './queue.mjs';
 
 try {
   await sendQueue();

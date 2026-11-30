@@ -68,7 +68,7 @@ describe('the Tano plugin', () => {
       line: (entry) => appendFileSync(transcript, `${JSON.stringify(entry)}\n`),
       hook: (event, input, extraEnv) =>
         runScript(
-          'turn-hook.mjs',
+          'turn-log/record-turn.mjs',
           [event],
           JSON.stringify({ session_id: sessionId, transcript_path: transcript, cwd: '/tmp/project', ...input }),
           extraEnv,
@@ -78,7 +78,7 @@ describe('the Tano plugin', () => {
 
   // Claude Code's side of the relay: it writes MCP messages to the relay and reads what the relay writes back.
   const startRelay = () => {
-    const child = spawn('node', [join(scripts, 'relay.mjs')], { env });
+    const child = spawn('node', [join(scripts, 'mcp/relay.mjs')], { env });
     const messages = [];
     let buffer = '';
     child.stdout.on('data', (chunk) => {
@@ -216,7 +216,7 @@ describe('the Tano plugin', () => {
     };
 
     process.env.TANO_PLUGIN_DATA = env.TANO_PLUGIN_DATA;
-    const { saveToken } = await import(join(scripts, 'credentials.mjs'));
+    const { saveToken } = await import(join(scripts, 'auth/credentials.mjs'));
     saveToken(origin, 'tano_user_test', 3600);
   });
 
@@ -231,7 +231,7 @@ describe('the Tano plugin', () => {
   });
 
   it('gives Claude the Tano tools as soon as the person signs in, with no reconnect, and takes them away at sign-out', async () => {
-    const { saveToken, deleteToken } = await import(join(scripts, 'credentials.mjs'));
+    const { saveToken, deleteToken } = await import(join(scripts, 'auth/credentials.mjs'));
     deleteToken(origin);
     const relay = startRelay();
 
@@ -259,7 +259,7 @@ describe('the Tano plugin', () => {
   });
 
   it('tells Claude to sign in again when Tano refuses the token', async () => {
-    const { saveToken } = await import(join(scripts, 'credentials.mjs'));
+    const { saveToken } = await import(join(scripts, 'auth/credentials.mjs'));
     saveToken(origin, 'tano_user_revoked', 3600);
     const relay = startRelay();
 
@@ -413,7 +413,7 @@ describe('the Tano plugin', () => {
     const [turn] = await sent('damaged-state');
     assert.equal(turn.body.prompt, 'Second');
     for (const input of ['{not json', 'null', '{}']) {
-      const { code, stdout } = await runScript('turn-hook.mjs', ['stop'], input);
+      const { code, stdout } = await runScript('turn-log/record-turn.mjs', ['stop'], input);
       assert.equal(code, 0);
       assert.equal(stdout, '');
     }
@@ -551,7 +551,7 @@ describe('the Tano plugin', () => {
     );
     writeFileSync(join(project, '.mcp.json'), JSON.stringify({ mcpServers: { 'tano-old': { type: 'http', url: `${origin}/mcp` } } }));
 
-    const { code, stdout } = await runScript('check-setup.mjs', [], JSON.stringify({ session_id: 's', cwd: folder }), {
+    const { code, stdout } = await runScript('checks/hand-added-server.mjs', [], JSON.stringify({ session_id: 's', cwd: folder }), {
       CLAUDE_CONFIG_DIR: config,
     });
 
@@ -567,19 +567,19 @@ describe('the Tano plugin', () => {
     const config = join(work, 'empty-config');
     mkdirSync(config);
     for (const input of [JSON.stringify({ session_id: 's', cwd: work }), '{not json']) {
-      const { code, stdout } = await runScript('check-setup.mjs', [], input, { CLAUDE_CONFIG_DIR: config });
+      const { code, stdout } = await runScript('checks/hand-added-server.mjs', [], input, { CLAUDE_CONFIG_DIR: config });
       assert.equal(code, 0);
       assert.equal(stdout, '');
     }
   });
 
   it('signs out: deletes the token for this server only, and says so when there is no token', async () => {
-    const { saveToken, readToken } = await import(join(scripts, 'credentials.mjs'));
+    const { saveToken, readToken } = await import(join(scripts, 'auth/credentials.mjs'));
     const otherServer = 'http://127.0.0.1:2';
     saveToken(otherServer, 'tano_user_other_server', 3600);
 
-    const first = await runScript('logout.mjs', [], '');
-    const second = await runScript('logout.mjs', [], '');
+    const first = await runScript('auth/logout.mjs', [], '');
+    const second = await runScript('auth/logout.mjs', [], '');
 
     assert.equal(first.code, 0);
     assert.match(first.stdout, /^Signed out of Tano/);
@@ -587,7 +587,7 @@ describe('the Tano plugin', () => {
     assert.match(second.stdout, /^You were not signed in to Tano/);
     assert.equal(readToken(origin), null);
     assert.equal(readToken(otherServer), 'tano_user_other_server', 'the token of another server stays');
-    const { deleteToken } = await import(join(scripts, 'credentials.mjs'));
+    const { deleteToken } = await import(join(scripts, 'auth/credentials.mjs'));
     deleteToken(otherServer);
     // The tests after this one need the person to be signed in.
     saveToken(origin, 'tano_user_test', 3600);
@@ -597,7 +597,7 @@ describe('the Tano plugin', () => {
     const config = join(work, 'status-config');
     mkdirSync(config, { recursive: true });
 
-    const { code, stdout } = await runScript('status.mjs', [], '', { CLAUDE_CONFIG_DIR: config });
+    const { code, stdout } = await runScript('checks/status.mjs', [], '', { CLAUDE_CONFIG_DIR: config });
 
     assert.equal(code, 0);
     assert.match(stdout, new RegExp(`^Tano plugin ${version.replaceAll('.', '\\.')}$`, 'm'));
@@ -611,11 +611,11 @@ describe('the Tano plugin', () => {
   it('says what is wrong: a refused token, no sign-in, or a server that does not answer', async () => {
     const config = join(work, 'status-config');
     mkdirSync(config, { recursive: true });
-    const { saveToken } = await import(join(scripts, 'credentials.mjs'));
+    const { saveToken } = await import(join(scripts, 'auth/credentials.mjs'));
     saveToken(origin, 'tano_user_revoked', 3600);
 
-    const refused = await runScript('status.mjs', [], '', { CLAUDE_CONFIG_DIR: config });
-    const away = await runScript('status.mjs', [], '', { CLAUDE_CONFIG_DIR: config, TANO_SERVER_URL: 'http://127.0.0.1:1' });
+    const refused = await runScript('checks/status.mjs', [], '', { CLAUDE_CONFIG_DIR: config });
+    const away = await runScript('checks/status.mjs', [], '', { CLAUDE_CONFIG_DIR: config, TANO_SERVER_URL: 'http://127.0.0.1:1' });
 
     assert.match(refused.stdout, /^Connection: +the server refused your token\. Run \/tano:login$/m);
     assert.ok(!refused.stdout.includes('tano_user_'), 'the token is never printed');
@@ -627,7 +627,7 @@ describe('the Tano plugin', () => {
   });
 
   it('says why the sign-in did not finish when the server has no sign-in, and exits with 0', async () => {
-    const { code, stdout } = await runScript('login.mjs', ['--force'], '', {
+    const { code, stdout } = await runScript('auth/login.mjs', ['--force'], '', {
       TANO_SERVER_URL: 'http://127.0.0.1:1',
     });
 
@@ -637,26 +637,26 @@ describe('the Tano plugin', () => {
 
   it('signs in through the browser with PKCE and stores the token', async () => {
     signIn.token = 'tano_user_by_hand';
-    const first = await runScript('login.mjs', ['--hook'], '');
+    const first = await runScript('auth/login.mjs', ['--hook'], '');
     assert.equal(first.stdout, '', 'a valid token means no new sign-in');
 
-    const { code, stdout } = await runScript('login.mjs', ['--force'], '');
+    const { code, stdout } = await runScript('auth/login.mjs', ['--force'], '');
 
     assert.equal(code, 0);
     assert.match(stdout, /Signed in to Tano/);
     assert.match(signIn.redirectUri, /^http:\/\/127\.0\.0\.1:\d+\/callback$/);
     assert.ok(!stdout.includes('tano_user_'), 'the token is never printed');
-    const { readToken } = await import(join(scripts, 'credentials.mjs'));
+    const { readToken } = await import(join(scripts, 'auth/credentials.mjs'));
     assert.equal(readToken(origin), 'tano_user_by_hand');
   });
 
   it('at session start, says how to sign in and opens no browser', async () => {
-    const { saveToken } = await import(join(scripts, 'credentials.mjs'));
+    const { saveToken } = await import(join(scripts, 'auth/credentials.mjs'));
     // One second left counts as no token.
     saveToken(origin, 'tano_user_dying', 1);
     const registrationsBefore = signIn.registrations ?? 0;
 
-    const { code, stdout } = await runScript('login.mjs', ['--hook'], '');
+    const { code, stdout } = await runScript('auth/login.mjs', ['--hook'], '');
 
     assert.equal(code, 0);
     assert.equal(

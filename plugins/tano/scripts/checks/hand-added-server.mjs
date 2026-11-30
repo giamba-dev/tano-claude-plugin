@@ -1,7 +1,7 @@
-// The SessionStart check for a Tano server that someone added to Claude Code by hand (settings.mjs).
+// The SessionStart check for a Tano server that someone added to Claude Code by hand (claude-settings.mjs).
 // It only warns, with the command that removes the server. It never changes the person's settings.
-import { serverOrigin } from './credentials.mjs';
-import { tanoServersAddedByHand } from './settings.mjs';
+import { serverOrigin } from '../auth/credentials.mjs';
+import { tanoServersAddedByHand } from './claude-settings.mjs';
 
 async function readInput() {
   let raw = '';

@@ -6,17 +6,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/login.mjs\" --hook",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/auth/login.mjs\" --hook",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-hook.mjs\" session-start",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-log/record-turn.mjs\" session-start",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/check-setup.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/checks/hand-added-server.mjs\"",
             "timeout": 10
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-hook.mjs\" prompt",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-log/record-turn.mjs\" prompt",
             "timeout": 15
           }
         ]
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-hook.mjs\" stop",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-log/record-turn.mjs\" stop",
             "timeout": 15
           }
         ]
@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-hook.mjs\" subagent-stop",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-log/record-turn.mjs\" subagent-stop",
             "timeout": 15
           }
         ]
@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-hook.mjs\" session-end",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/turn-log/record-turn.mjs\" session-end",
             "timeout": 15
           }
         ]

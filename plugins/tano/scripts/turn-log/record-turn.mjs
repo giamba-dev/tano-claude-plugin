@@ -15,8 +15,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { dataDir, serverOrigin } from './credentials.mjs';
-import { enqueue, startSender } from './outbox.mjs';
+import { dataDir, serverOrigin } from '../auth/credentials.mjs';
+import { enqueue, startSender } from './queue.mjs';
 import {
   fitted,
   isObject,
@@ -24,7 +24,7 @@ import {
   TANO_TOOL_PREFIX,
   tanoMessages,
   toolNamesIn,
-} from './turn.mjs';
+} from './turn-content.mjs';
 
 // Version 0.1 saved another layout. A state with another version is ignored.
 const STATE_VERSION = 2;

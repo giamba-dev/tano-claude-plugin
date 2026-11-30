@@ -5,9 +5,9 @@ import {
   pluginVersion,
   readStoredToken,
   serverOrigin,
-} from './credentials.mjs';
-import { queuedCount } from './outbox.mjs';
-import { tanoServersAddedByHand } from './settings.mjs';
+} from '../auth/credentials.mjs';
+import { queuedCount } from '../turn-log/queue.mjs';
+import { tanoServersAddedByHand } from './claude-settings.mjs';
 
 const TIMEOUT_MS = 10_000;
 const DAY_MS = 24 * 60 * 60 * 1000;

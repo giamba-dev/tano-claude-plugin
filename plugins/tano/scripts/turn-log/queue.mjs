@@ -12,8 +12,8 @@ import {
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { dataDir, pluginHeaders, readToken } from './credentials.mjs';
-import { releaseLock, takeLock } from './lock.mjs';
+import { dataDir, pluginHeaders, readToken } from '../auth/credentials.mjs';
+import { releaseLock, takeLock } from '../shared/lock.mjs';
 
 const SEND_TIMEOUT_MS = 10_000;
 const RETRY_WAITS_MS = [2_000, 10_000, 30_000];
@@ -78,7 +78,7 @@ export function enqueue(origin, turn) {
 export function startSender() {
   try {
     if (queued(outboxDir()).length === 0) return;
-    const script = fileURLToPath(new URL('./send-turns.mjs', import.meta.url));
+    const script = fileURLToPath(new URL('./send-queue.mjs', import.meta.url));
     const child = spawn(process.execPath, [script], {
       detached: true,
       stdio: 'ignore',

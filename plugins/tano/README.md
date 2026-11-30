@@ -31,25 +31,58 @@ To sign in again, run `/tano:login`. The plugin needs `node` on your `PATH`.
 
 ## What is in the plugin
 
+```
+plugins/tano/
+├── .claude-plugin/
+│   └── plugin.json              The plugin name and version
+├── .mcp.json                    The Tano MCP server: starts scripts/mcp/relay.mjs
+├── commands/                    The slash commands
+│   ├── login.md                 /tano:login
+│   ├── logout.md                /tano:logout
+│   └── status.md                /tano:status
+├── hooks/
+│   └── hooks.json               The hooks (see "The hooks")
+└── scripts/
+    ├── auth/                    Sign in, sign out, and keep the token
+    │   ├── login.mjs
+    │   ├── logout.mjs
+    │   └── credentials.mjs
+    ├── mcp/                     The connection between Claude Code and the Tano server
+    │   └── relay.mjs
+    ├── turn-log/                Records each turn that used Tano, and sends it to Tano
+    │   ├── record-turn.mjs
+    │   ├── turn-content.mjs
+    │   ├── queue.mjs
+    │   └── send-queue.mjs
+    ├── checks/                  Finds problems in the setup
+    │   ├── status.mjs
+    │   ├── hand-added-server.mjs
+    │   └── claude-settings.mjs
+    └── shared/
+        └── lock.mjs
+```
+
+Claude Code finds `.claude-plugin/`, `.mcp.json`, `commands/` and `hooks/` by their names. Do not move them.
+
 | File | What it does |
 |---|---|
-| `.mcp.json` | The Tano MCP server. Claude Code starts `scripts/relay.mjs` as a local process (stdio) |
-| `scripts/relay.mjs` | Passes each MCP request to the Tano server with the stored token and the `X-Tano-Plugin` header. It reads the token at each request, and tells Claude Code to read the tool list again when you sign in or out, so you never reconnect |
-| `hooks/hooks.json` | The three hooks below |
-| `scripts/login.mjs` | The browser sign-in, from `/tano:login`. At session start it only checks for a valid token |
-| `scripts/credentials.mjs` | Stores the token in the macOS keychain (service `tano-claude-plugin`), or in a file only you can read on other systems |
-| `scripts/turn-hook.mjs` | The hooks. It reads the turn from Claude Code's session file and puts it in the queue when it used Tano |
-| `scripts/turn.mjs` | What goes in a turn: the rules that keep only the Tano calls, and the cuts that keep a turn inside the server's limits |
-| `scripts/outbox.mjs` | The queue of turns that wait to be sent, and the rules to send them |
-| `scripts/send-turns.mjs` | The sender. A hook starts it as a separate process |
-| `scripts/check-setup.mjs` | At session start, warns when a Tano server was added to Claude Code by hand, and gives the command that removes it |
-| `scripts/lock.mjs` | A lock file, so that one sender and one sign-in run at a time |
-| `commands/login.md` | The `/tano:login` command |
-| `commands/logout.md` | The `/tano:logout` command |
-| `commands/status.md` | The `/tano:status` command |
-| `scripts/status.mjs` | Says whether the plugin is signed in, and whether the server accepts its token |
-| `scripts/settings.mjs` | Reads Claude Code's settings to find a Tano server that was added by hand. It never changes them |
-| `scripts/logout.mjs` | Deletes the token for the current server from this computer |
+| **Sign in and sign out** | |
+| `scripts/auth/login.mjs` | The browser sign-in, from `/tano:login`. At session start it only checks for a valid token |
+| `scripts/auth/logout.mjs` | Deletes the token for the current server from this computer, from `/tano:logout` |
+| `scripts/auth/credentials.mjs` | Stores the token in the macOS keychain (service `tano-claude-plugin`), or in a file only you can read on other systems. Also gives the server address, the `X-Tano-Plugin` header and the data folder to the other scripts |
+| **The connection** | |
+| `scripts/mcp/relay.mjs` | The MCP server that `.mcp.json` starts as a local process (stdio). Passes each MCP request to the Tano server with the stored token and the `X-Tano-Plugin` header. It reads the token at each request, and tells Claude Code to read the tool list again when you sign in or out, so you never reconnect |
+| **The turn log** | |
+| `scripts/turn-log/record-turn.mjs` | The turn hooks. It reads the turn from Claude Code's session file and puts it in the queue when it used Tano |
+| `scripts/turn-log/turn-content.mjs` | What goes in a turn: the rules that keep only the Tano calls, and the cuts that keep a turn inside the server's limits |
+| `scripts/turn-log/queue.mjs` | The queue of turns that wait to be sent, and the rules to send them |
+| `scripts/turn-log/send-queue.mjs` | The sender. A hook starts it as a separate process |
+| **The checks** | |
+| `scripts/checks/status.mjs` | `/tano:status`. Says whether the plugin is signed in, and whether the server accepts its token |
+| `scripts/checks/hand-added-server.mjs` | At session start, warns when a Tano server was added to Claude Code by hand, and gives the command that removes it |
+| `scripts/checks/claude-settings.mjs` | Reads Claude Code's settings to find a Tano server that was added by hand. It never changes them |
+| **Shared** | |
+| `scripts/shared/lock.mjs` | A lock file, so that one sender and one sign-in run at a time |
 
 ## The hooks
 
@@ -74,11 +107,11 @@ A hook never blocks or fails your session. The design is in [`server/src/mcp-tur
 
 | Step | Who | What |
 |---|---|---|
-| 1 | `scripts/login.mjs` | Reads the server's OAuth metadata and registers itself at `/oauth/register` |
-| 2 | `scripts/login.mjs` | Opens `/oauth/authorize` in the browser and listens on a local port for the answer |
+| 1 | `scripts/auth/login.mjs` | Reads the server's OAuth metadata and registers itself at `/oauth/register` |
+| 2 | `scripts/auth/login.mjs` | Opens `/oauth/authorize` in the browser and listens on a local port for the answer |
 | 3 | Tano web | Signs you in at `/login`, then shows the consent page at `/oauth/mcp/authorize` |
 | 4 | Tano server | Writes a one-time code and sends the browser back to the local port |
-| 5 | `scripts/login.mjs` | Exchanges the code at `/oauth/token` for a user token and stores it |
+| 5 | `scripts/auth/login.mjs` | Exchanges the code at `/oauth/token` for a user token and stores it |
 
 The token lasts 30 days. After that, the next session says that you are not signed in. A super user can revoke a token at any time with `DELETE /users/:userId/access-tokens/:tokenId`.
 
